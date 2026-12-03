@@ -330,3 +330,12 @@ div.f > span, .sugwrap > label{display:block;margin-bottom:6px}
 .txbar .fbtn{display:flex;align-items:center;justify-content:center;padding-top:0;padding-bottom:0}
 .row.arch .ic,.row.arch .ttl,.row.arch .amt{opacity:.55}
 .row.arch .meta .badge{font-size:11px}
+/* ---- pendências: vencida em vermelho, vence hoje em amarelo ---- */
+.row.due-over,.row.due-today{position:relative}
+.row.due-over::before,.row.due-today::before{content:"";position:absolute;left:-14px;top:10px;bottom:10px;width:3px;border-radius:2px;background:var(--exp)}
+.row.due-today::before{background:var(--warn)}
+.dl{font-weight:600}
+.dl.over{color:var(--exp)}
+.dl.today{color:var(--warn)}
+.dl.soon{color:var(--text-2);font-weight:500}
+.card .row.due-over::before,.card .row.due-today::before{left:-16px}
