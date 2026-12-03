@@ -7,6 +7,14 @@ const money = v => BRL.format(Math.round(v*100)/100);
 const pad = n => String(n).padStart(2,"0");
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 const todayStr = () => { const d=new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
+/* Vencimento de uma pendência em relação a hoje: vencida (vermelho), vence hoje (amarelo), próximos 3 dias. */
+const soonDays = () => { const n = S.cfg && S.cfg.soonDays; return Number.isInteger(n) && n>=0 ? n : 3; }; // Configurações → Pendências no início
+function daysFromToday(ds){ const [y,m,d] = ds.split("-").map(Number); const t = new Date(); return Math.round((Date.UTC(y,m-1,d) - Date.UTC(t.getFullYear(),t.getMonth(),t.getDate()))/864e5); }
+function dueInfo(ds){ const n = daysFromToday(ds);
+  if(n<0) return {k:"over", t: n===-1 ? "venceu ontem" : `venceu há ${-n} dias`};
+  if(n===0) return {k:"today", t:"vence hoje"};
+  if(n<=soonDays()) return {k:"soon", t: n===1 ? "vence amanhã" : `vence em ${n} dias`};
+  return {k:"later", t:""}; }
 const ymOf = d => d.slice(0,7);
 const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
 const MES3 = ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
@@ -216,12 +224,14 @@ function rowTx(i, opts={}){
   const cls = isRend ? (i.amount>=0?"inc":"exp") : i.type==="inc" ? "inc" : (i.type==="exp" ? "" : "t2");
   const pending = isPending(i);
   const pw = i.cardId ? "a confirmar" : (i.type==="inc"?"a receber":"a pagar");
-  const sub = opts.showDate ? `${i.date.slice(8)}/${i.date.slice(5,7)}${pending&&i.cardId?" · a confirmar":""}` : (pending ? pw : "");
+  const du = pending ? dueInfo(i.date) : {k:""};
+  const dl = du.t ? ` · <span class="dl ${du.k}">${du.t}</span>` : "";
+  const sub = opts.showDate ? `${i.date.slice(8)}/${i.date.slice(5,7)}${pending&&i.cardId?" · a confirmar":""}${dl}` : (pending ? pw+dl : "");
   const chk = (pending && !opts.noCheck) ? `<button class="chk" data-act="toggle" data-id="${i.id}" aria-label="${i.cardId?"Confirmar no cartão":"Marcar como "+(i.type==="inc"?"recebido":"pago")}" title="${i.cardId?"Confirmar no cartão":"Marcar como "+(i.type==="inc"?"recebido":"pago")}">✓</button>` : "";
-  return `<div class="row click ${pending?"pend":""}" data-act="edit" data-id="${i.id}">
+  return `<div class="row click ${pending?"pend":""} ${du.k==="over"||du.k==="today"?"due-"+du.k:""}" data-act="edit" data-id="${i.id}">
     <div class="ic">${icon}</div>
     <div class="mid"><div class="ttl">${esc(i.desc|| (isRend?"Rendimento":trKind) || (c?.name) || "Lançamento")}</div><div class="meta">${trKind?trKind+" · ":""}${esc(where)}${tags?` · ${esc(tags)}`:""}</div></div>
-    <div class="amt ${cls}">${sign} ${money(Math.abs(i.amount))}${sub?`<small class="${pending&&!opts.showDate?"warn":""}">${sub}</small>`:""}</div>
+    <div class="amt ${cls}">${sign} ${money(Math.abs(i.amount))}${sub?`<small>${sub}</small>`:""}</div>
     ${chk}
   </div>`;
 }
@@ -233,21 +243,25 @@ function viewHome(){
   h += `<div class="card hero"><div class="lbl">Disponível nas contas</div><div class="big">${money(now)}</div><div class="sub">Previsto no fim de ${ymLabel(ym)}: <b>${money(proj)}</b></div>
     <div class="hio"><div><span>Entrou</span><b>${money(inc)}</b></div><div><span>Saiu</span><b>${money(exp)}</b></div><div><span>Sobra</span><b>${money(inc-exp)}</b></div></div></div>`;
 
-  // pendências
-  const pend = monthItems(ym).filter(isPending).sort((a,b)=>a.date<b.date?-1:1);
+  // pendências: só as vencidas e as que vencem até daqui a 3 dias (de qualquer mês); as demais ficam em Lançamentos
+  const near = ds => daysFromToday(ds) <= soonDays();
+  const pend = allItems().filter(i=>isPending(i) && near(i.date)).sort((a,b)=>a.date<b.date?-1:1);
   const invDue = [];
-  S.cfg.cards.forEach(c=>{ const k=ym; const t=invoiceTotal(c.id,k); if(t>0 && !S.cfg.invoicePaid[c.id+"|"+k]) invDue.push({c,k,t,due:invoiceDates(k,c).due}); });
+  S.cfg.cards.forEach(c=>{ for(let d=-1; d<=1; d++){ /* fatura do mês passado, deste e do próximo */ const k=ymAdd(ymOf(todayStr()),d); const t=invoiceTotal(c.id,k); const due=invoiceDates(k,c).due;
+    if(t>0 && !S.cfg.invoicePaid[c.id+"|"+k] && near(due)) invDue.push({c,k,t,due}); } });
+  invDue.sort((a,b)=>a.due<b.due?-1:1);
   const toPay = pend.filter(i=>i.type==="exp").reduce((s,i)=>s+i.amount,0) + invDue.reduce((s,x)=>s+x.t,0);
   const toRec = pend.filter(i=>i.type==="inc").reduce((s,i)=>s+i.amount,0);
   const nP = pend.length + invDue.length; const open = pendOpen();
   h += `<div class="card"><button class="colh" data-act="togglePend" aria-expanded="${open}"><span class="ct">Pendências${nP?` <span class="badge">${nP}</span>`:""}</span><span class="t2 csum">${!nP?"":`<span class="exp">−${money(toPay)}</span>${toRec?` · <span class="inc">+${money(toRec)}</span>`:""}`}</span><span class="chev ${open?"up":""}" aria-hidden="true">⌄</span></button>`;
   if(!open){}
-  else if(!nP) h += `<div class="mut" style="font-size:14px;margin-top:10px">Tudo em dia neste mês ✓</div>`;
+  else if(!nP) h += `<div class="mut" style="font-size:14px;margin-top:10px">Nada vencido nem vencendo nos próximos ${soonDays()} dias ✓</div>`;
   else {
-    invDue.forEach(x=>{ h += `<div class="row click pend" data-act="goinv" data-card="${x.c.id}" data-key="${x.k}"><div class="ic">${cardIc(x.c)}</div><div class="mid"><div class="ttl">Fatura ${esc(x.c.name)}</div><div class="meta">vence ${x.due.slice(8)}/${x.due.slice(5,7)} · ${invoiceStatus(x.c.id,x.k).label.toLowerCase()}</div></div><div class="amt">− ${money(x.t)}</div></div>`; });
+    invDue.forEach(x=>{ const du = dueInfo(x.due); h += `<div class="row click pend ${du.k==="over"||du.k==="today"?"due-"+du.k:""}" data-act="goinv" data-card="${x.c.id}" data-key="${x.k}"><div class="ic">${cardIc(x.c)}</div><div class="mid"><div class="ttl">Fatura ${esc(x.c.name)}</div><div class="meta">${invoiceStatus(x.c.id,x.k).label.toLowerCase()}</div></div><div class="amt">− ${money(x.t)}<small>${x.due.slice(8)}/${x.due.slice(5,7)} · <span class="dl ${du.k}">${du.t}</span></small></div></div>`; });
     pend.slice(0,5).forEach(i=>h+=rowTx(i,{showDate:true}));
-    if(pend.length>5) h += `<button class="more" data-act="tab" data-tab="tx" data-filter="pend">Ver todas as ${pend.length} pendências</button>`;
+    if(pend.length>5) h += `<div class="mut" style="font-size:13px;margin-top:6px">+ ${pend.length-5} pendência${pend.length-5>1?"s":""} próxima${pend.length-5>1?"s":""}</div>`;
   }
+  if(open) h += `<button class="more" data-act="tab" data-tab="tx" data-filter="pend">Ver todas as pendências do mês</button>`;
   h += `</div>`;
 
 
@@ -489,6 +503,10 @@ function viewMore(){
     <div class="row click" data-act="budgets"><div class="ic">🎯</div><div class="mid"><div class="ttl">Orçamentos</div><div class="meta">Limites mensais por categoria</div></div><div class="mut">›</div></div>
   </div>`;
   const ls = Store.lastSync ? new Date(Store.lastSync).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}) : null;
+  const sd = soonDays();
+  h += `<div class="sectiontitle">Preferências</div><div class="list">
+    <div class="row click" data-act="soonDays"><div class="ic">⏰</div><div class="mid"><div class="ttl">Pendências no início</div><div class="meta">Vencidas e as que vencem ${sd===0?"hoje":sd===1?"até amanhã":`nos próximos ${sd} dias`}</div></div><div class="mut">›</div></div>
+  </div>`;
   h += `<div class="sectiontitle">Google Drive</div><div class="list">
     <div class="row click" data-act="sync"><div class="ic">☁️</div><div class="mid"><div class="ttl">${DEMO?"Modo de demonstração":hasToken()?"Conectado":Store.everConnected?"Sincronizar agora":"Conectar ao Google Drive"}</div><div class="meta">${DEMO?"Nada é salvo":ls?"Última sincronização "+ls:"Os dados ficam no arquivo “"+DRIVE_FILE+"” do seu Drive"}${Store.dirty&&!DEMO?" · há alterações pendentes":""}</div></div><div class="mut">›</div></div>
     ${Store.everConnected&&!DEMO?`<div class="row click" data-act="disconnect"><div class="ic">🔌</div><div class="mid"><div class="ttl">Desconectar deste aparelho</div><div class="meta">Os dados continuam no Drive</div></div><div class="mut">›</div></div>`:""}
@@ -1075,7 +1093,7 @@ function importForm(){
 
 
 /* ============ Configuração ============ */
-const APP_VERSION = "1.5.2";
+const APP_VERSION = "1.6.0";
 const GOOGLE_CLIENT_ID = "157023250608-ke632c5rqisp7v3nkpqupru6caj9nulf.apps.googleusercontent.com";
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const DRIVE_FILE = "bolso-dados.json";
@@ -1469,6 +1487,9 @@ document.addEventListener("click", e=>{
   else if(a==="rmCat"){ S.fCat.delete(t.dataset.k); render(); }
   else if(a==="rmRec"){ S.fRec.delete(t.dataset.k); render(); }
   else if(a==="clearF"){ S.fAcc.clear(); S.fCat.clear(); S.fRec.clear(); S.txFilter="all"; render(); }
+  else if(a==="soonDays"){ const cur = soonDays();
+    openSheet(`<h3>Pendências no início</h3><p class="t2" style="margin-top:-6px;font-size:14px">Além das vencidas, mostrar as que vencem em até:</p><div class="pills">${[0,1,2,3,5,7,10,15].map(n=>`<button type="button" class="pill ${n===cur?"on":""}" data-sd="${n}">${n===0?"Só hoje":n===1?"1 dia":n+" dias"}</button>`).join("")}</div><p class="mut" style="font-size:13px;margin-top:12px">As demais pendências continuam em Lançamentos.</p>`);
+    $("#sheet").querySelectorAll("[data-sd]").forEach(b=>b.onclick=()=>{ S.cfg.soonDays = +b.dataset.sd; saveCfg(); closeSheet(); render(); toast("Preferência salva."); }); }
   else if(a==="accfilter"){ S.fAcc=new Set([t.dataset.k]); S.fCat.clear(); S.fRec.clear(); S.txFilter="all"; S.txSearch=""; S.tab="tx"; render(); window.scrollTo(0,0); }
   else if(a==="catfilter"){ const ids = t.dataset.id ? [t.dataset.id] : (t.dataset.ids||"").split(",").filter(Boolean); S.fCat=new Set(ids); S.fAcc.clear(); S.fRec.clear(); S.txFilter="all"; S.txSearch=""; S.tab="tx"; render(); window.scrollTo(0,0); }
   else if(a==="goinv"){ S.tab="cards"; S.cardSel=t.dataset.card; S.cardInv=t.dataset.key; S.month=t.dataset.key; render(); window.scrollTo(0,0); }
