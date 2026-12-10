@@ -3,7 +3,9 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const BRL = new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
-const money = v => BRL.format(Math.round(v*100)/100);
+/* Arredonda para centavos. O "+ 0" transforma -0 em 0: sem isso, um resíduo como -0,001 viraria "-R$ 0,00". */
+const r2 = v => Math.round(v*100)/100 + 0;
+const money = v => BRL.format(r2(v));
 const pad = n => String(n).padStart(2,"0");
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 const todayStr = () => { const d=new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
@@ -24,7 +26,7 @@ function dateAddMonths(ds, n, keepDay){ const [y,m,d]=ds.split("-").map(Number);
 function ymLabel(ym){ const [y,m]=ym.split("-").map(Number); const cur=new Date().getFullYear(); return MESES[m-1] + (y!==cur?` ${y}`:""); }
 function dayLabel(ds){ const [y,m,d]=ds.split("-").map(Number); const dt=new Date(y,m-1,d); const w=dt.toLocaleDateString("pt-BR",{weekday:"long"}); const t=todayStr(); if(ds===t) return "Hoje"; return `${w.charAt(0).toUpperCase()+w.slice(1)}, ${d} de ${MESES[m-1]}`; }
 function parseMoney(s){ s=String(s||"").trim().replace(/[R$\s]/g,""); if(!s) return NaN; if(s.includes(",")) s=s.replace(/\./g,"").replace(",","."); else if(/^\d{1,3}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,""); return Math.round(parseFloat(s)*100)/100; }
-function fmtInput(v){ if(!(v||v===0)) return ""; const neg = v<0; const [i,d] = Math.abs(v).toFixed(2).split("."); return (neg?"-":"")+i.replace(/\B(?=(\d{3})+(?!\d))/g,".")+","+d; }
+function fmtInput(v){ if(!(v||v===0)) return ""; v = r2(v); const neg = v<0; const [i,d] = Math.abs(v).toFixed(2).split("."); return (neg?"-":"")+i.replace(/\B(?=(\d{3})+(?!\d))/g,".")+","+d; }
 /* Campos de valor com a vírgula fixa (como no Organizze): digitar 9 → 0,09; 98 → 0,98; 980 → 9,80.
    Vale para todo <input inputmode="numeric|decimal"> com data-money. Apagar tudo deixa o campo vazio. */
 function maskMoney(inp){
@@ -109,13 +111,13 @@ function accountBalance(accId, opts={}){
       for(const k of allInvoiceKeys(c.id)){ if(S.cfg.invoicePaid[c.id+"|"+k]) continue; const {due}=invoiceDates(k,c); if(!upto || due<=upto) b -= invoiceTotal(c.id,k); }
     }
   }
-  return b;
+  return r2(b);
 }
 const INV_RE = /aposent|sonho|tranquil|sazona|reserva|invest|caixinha|cofrinho|tesouro|cdb/i;
 function accKind(a){ return a.kind || (INV_RE.test(a.name||"") ? "inv" : "dia"); }
 const isInv = id => { const a = acc(id); return !!a && accKind(a)==="inv"; };
-function totalBalance(opts, kind){ return S.cfg.accounts.filter(a=>!a.archived && (!kind || accKind(a)===kind)).reduce((s,a)=>s+accountBalance(a.id,opts),0); }
-function rendIn(ym, accId){ return monthItems(ym).filter(i=>i.type==="rend" && (!accId || i.accountId===accId)).reduce((s,i)=>s+i.amount,0); }
+function totalBalance(opts, kind){ return r2(S.cfg.accounts.filter(a=>!a.archived && (!kind || accKind(a)===kind)).reduce((s,a)=>s+accountBalance(a.id,opts),0)); }
+function rendIn(ym, accId){ return r2(monthItems(ym).filter(i=>i.type==="rend" && (!accId || i.accountId===accId)).reduce((s,i)=>s+i.amount,0)); }
 function invFlows(ym, accId){ let ap=0, rs=0; for(const i of monthItems(ym)){ if(i.type!=="tr") continue; const toI = isInv(i.toAccountId), frI = isInv(i.accountId); if(toI && !frI && (!accId || i.toAccountId===accId)) ap+=i.amount; if(frI && !toI && (!accId || i.accountId===accId)) rs+=i.amount; } return {ap, rs}; }
 function lastRend(accId){ let d=null; for(const i of allItems()) if(i.type==="rend" && i.accountId===accId && (!d || i.date>d)) d=i.date; return d; }
 /* Data considerada para gastos do cartão nos totais (relatórios, limites, resumo do mês):
@@ -326,7 +328,7 @@ function budgetView(ym){
   if(!bud.length) return `<div class="mut" style="font-size:14px">Defina um limite mensal por categoria para acompanhar seus gastos.</div><button class="btn sec" data-act="budgets" style="margin-top:10px">Definir limites</button>`;
   const pace = monthPace(ym);
   const totB = bud.reduce((s,[e])=>s+e.lim,0), totS = bud.reduce((s,[,sp])=>s+sp,0);
-  const left = totB - totS; const t=todayStr();
+  const left = r2(totB - totS); const t=todayStr();
   let tip = "";
   if(ymOf(t)===ym && left>0){ const [y,m]=ym.split("-").map(Number); const dl = daysIn(y,m) - (+t.slice(8)) + 1; tip = ` · <b>${money(left/dl)}/dia</b> até o fim do mês`; }
   let h = `<div class="budsum"><span class="${left<0?"exp":""}">${left>=0?`<b>${money(left)}</b> disponíveis`:`<b>${money(-left)}</b> acima do total`}</span><span class="mut"> de ${money(totB)}${tip}</span>
@@ -1093,7 +1095,7 @@ function importForm(){
 
 
 /* ============ Configuração ============ */
-const APP_VERSION = "1.6.0";
+const APP_VERSION = "1.6.1";
 const GOOGLE_CLIENT_ID = "157023250608-ke632c5rqisp7v3nkpqupru6caj9nulf.apps.googleusercontent.com";
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const DRIVE_FILE = "bolso-dados.json";
