@@ -24,4 +24,5 @@ Conversa com o usuário em **português do Brasil**; textos do app também em po
 - Persistência: IndexedDB no aparelho (`kv`: `data`, `sync`) + Google Drive (`bolso-dados.json`), com controle de versão e diálogo de conflito; backup mensal `bolso-backup-YYYY-MM.json` no Drive.
 - Tipos de lançamento: `exp`, `inc`, `tr` (transferência; aporte/resgate quando envolve conta de investimento), `rend` (rendimento).
 - Contas têm `kind`: `dia` (dia a dia) ou `inv` (investimento, com `goal`/`goalDate` opcionais).
-- Bloqueio por digital: WebAuthn local (`enableLock`/`unlock`), credencial guardada só no `localStorage` do aparelho.
+- Bloqueio e criptografia local: com o bloqueio ativo, tudo o que é dado no IndexedDB (menos `sync`) fica cifrado com AES-GCM por uma chave aleatória, guardada em `localStorage` (`bolso-lock`) trancada duas vezes: pela digital (extensão PRF do WebAuthn) e por um PIN (PBKDF2). A chave só existe na memória depois do desbloqueio; nunca gravar dados em texto puro com a criptografia ativa (use `kvPutData`). Esqueceu o PIN: "Apagar dados deste aparelho" e baixar do Drive.
+- Dados que vêm de fora (backup, Drive, aparelho) passam por `checkData()` em `validBackup()` antes de ir para a tela: ids, ícones e datas ficam em formato seguro.
