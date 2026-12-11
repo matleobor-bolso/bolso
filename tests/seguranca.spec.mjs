@@ -154,3 +154,39 @@ test("bloqueio antigo (só digital) continua abrindo e oferece criar PIN", async
   await page.waitForTimeout(400);
   expect(await rawData(page)).toContain('"enc":1');
 });
+
+test("ativa o bloqueio com muitos dados (vários MB)", async ({ page }) => {
+  await page.goto("./");
+  await page.click('[data-act="startEmpty"]');
+  await page.evaluate(() => { const a = S.cfg.accounts[0].id, c = S.cfg.categories[0].id; for (let k = 0; k < 15000; k++) putItem({ id: "t" + k, type: "exp", amount: 10, desc: "Lançamento fictício " + k, date: "2025-0" + (1 + k % 9) + "-10", accountId: a, catId: c, paid: true }); markChanged(); });
+  await page.click("nav [data-tab=more]");
+  await page.click('[data-act="lockOn"]');
+  await page.fill("#pinf [name=p1]", "482915"); await page.fill("#pinf [name=p2]", "482915");
+  await page.click("#pinf button[type=submit]");
+  await expect(page.locator("#toast")).toContainText("Bloqueio ativado", { timeout: 15000 });
+  await page.waitForTimeout(500);
+  expect(await rawData(page)).not.toContain("Lançamento fictício");
+  await page.reload();
+  await page.fill("#pinIn", "482915"); await page.click("#pinForm button");
+  await expect(page.locator("body")).not.toHaveClass(/locked/);
+  expect(await page.evaluate(() => allItems().length)).toBe(15000);
+});
+
+test("ativação que parou no meio: o PIN abre e os dados passam a ser cifrados", async ({ page }) => {
+  await page.goto("./");
+  await page.click('[data-act="startEmpty"]');
+  await page.evaluate(async () => {
+    putItem({ id: "m1", type: "exp", amount: 9, desc: "Dado em texto puro", date: todayStr(), accountId: S.cfg.accounts[0].id, catId: S.cfg.categories[0].id, paid: true });
+    await persistLocal(true);
+    // como na 1.7.0 com muitos dados: bloqueio salvo, dados ainda sem cifrar
+    const raw = crypto.getRandomValues(new Uint8Array(32)), salt = crypto.getRandomValues(new Uint8Array(16));
+    saveLockInfo({ v: 2, pin: { salt: b64e(salt), iter: PBKDF2_ITER, ...(await seal(await pinKey("482915", salt, PBKDF2_ITER), raw)) } });
+  });
+  await page.reload();
+  await expect(page.locator("body")).toHaveClass(/locked/);
+  await page.fill("#pinIn", "482915"); await page.click("#pinForm button");
+  await page.click("nav [data-tab=tx]");
+  await expect(page.locator("#view")).toContainText("Dado em texto puro");
+  await page.waitForTimeout(500);
+  expect(await rawData(page)).not.toContain("Dado em texto puro");
+});
