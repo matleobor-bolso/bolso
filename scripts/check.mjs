@@ -18,7 +18,7 @@ if (!appV || appV !== swV) err(`APP_VERSION (${appV}) e VERSION do sw.js (${swV}
 else console.log("✓ versão " + appV);
 
 const ALLOWED_JSON = new Set(["package.json", "package-lock.json"]);
-const FORBIDDEN = /(backup|dados|conflito|export|lancamentos)[^/]*\.(json|csv)$|\.(csv|xlsx)$/i;
+const FORBIDDEN = /(backup|dados|conflito|export|lancamentos|extrato|fatura)[^/]*\.(json|csv|pdf)$|\.(csv|xlsx?|ods|ofx|qif|qfx)$/i;
 function walk(dir) {
   for (const name of readdirSync(dir)) {
     if ([".git", "node_modules", "test-results", "playwright-report"].includes(name)) continue;

@@ -53,9 +53,18 @@
   <div class="lockbox">
     <img class="logo big" src="logo-128.png" alt="" width="72" height="72">
     <h2>Bolso bloqueado</h2>
-    <p>Use a digital ou o desbloqueio do celular para abrir.</p>
-    <button class="btn" id="unlockBtn">Desbloquear</button>
-    <p class="lockmsg" id="lockMsg" aria-live="polite"></p>
+    <div id="lockMain">
+      <p id="lockHint">Use a digital ou o desbloqueio do celular para abrir.</p>
+      <button class="btn" id="unlockBtn">Usar digital</button>
+      <form id="pinForm" class="pinform" hidden><input id="pinIn" type="password" inputmode="numeric" autocomplete="current-password" maxlength="64" placeholder="PIN" aria-label="PIN"><button class="btn sec" type="submit">Entrar com PIN</button></form>
+      <p class="lockmsg" id="lockMsg" aria-live="polite"></p>
+      <button class="linkbtn" id="forgotBtn" type="button">Esqueci o PIN</button>
+    </div>
+    <div id="forgotBox" hidden>
+      <p>Sem o PIN ou a digital não dá para abrir os dados criptografados deste aparelho. Você pode apagá-los daqui e baixar de novo do Google Drive. Alterações que ainda não foram para o Drive serão perdidas.</p>
+      <button class="btn danger" id="forgotWipe" type="button">Apagar dados deste aparelho</button>
+      <button class="btn sec" id="forgotBack" type="button">Voltar</button>
+    </div>
   </div>
 </div>
 <script src="app.js" defer></script>

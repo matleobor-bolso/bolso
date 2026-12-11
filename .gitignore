@@ -9,3 +9,8 @@ playwright-report/
 *dados*.json
 *conflito*.json
 *.xlsx
+*.ods
+*.ofx
+*.qif
+*.qfx
+*.xls

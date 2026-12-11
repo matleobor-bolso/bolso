@@ -219,6 +219,11 @@ body.locked .app, body.locked nav.tabs, body.locked .fab{visibility:hidden}
 .lockbox .logo.big{width:72px;height:72px;border-radius:18px;margin:0 auto 14px}
 .lockbox h2{margin:0 0 6px} .lockbox p{color:var(--text-2);margin:0 0 18px}
 .lockmsg{color:var(--exp)!important;margin-top:12px!important;min-height:20px}
+.pinform{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.pinform input{border:1px solid var(--line);background:var(--surface-2);border-radius:12px;padding:11px 12px;font-size:18px;color:var(--text);text-align:center;letter-spacing:4px}
+.pinform[hidden],#lockMain[hidden],#forgotBox[hidden],#unlockBtn[hidden]{display:none}
+#forgotBox .btn{margin-top:8px}
+body.veil .app, body.veil nav.tabs, body.veil .fab, body.veil .overlay{visibility:hidden}
 .update{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));z-index:45;background:var(--text);color:var(--bg);border-radius:14px;padding:10px 10px 10px 14px;display:flex;gap:10px;align-items:center;font-size:14px;max-width:calc(100vw - 24px);box-shadow:0 6px 18px rgba(0,0,0,.25)}
 .update[hidden]{display:none}
 .update button{border:0;background:var(--brand);color:var(--brand-ink);border-radius:10px;padding:8px 12px;font-weight:600}

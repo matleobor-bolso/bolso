@@ -1,4 +1,5 @@
 "use strict";
+if(window.top !== window.self){ document.body.innerHTML = "<p style='padding:24px'>O Bolso só abre no próprio endereço.</p>"; throw new Error("Bolso dentro de iframe"); } // contra clickjacking
 /* ============ Utilidades ============ */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -219,7 +220,7 @@ function rowTx(i, opts={}){
   const c = cat(i.catId);
   const isTr = i.type==="tr", isRend = i.type==="rend";
   const trKind = isTr ? (isInv(i.toAccountId) && !isInv(i.accountId) ? "Aporte" : (isInv(i.accountId) && !isInv(i.toAccountId) ? "Resgate" : "")) : "";
-  const icon = isRend ? "📈" : isTr ? (trKind==="Aporte" ? "⬆️" : trKind==="Resgate" ? "⬇️" : "🔁") : (c?.icon || "❓");
+  const icon = isRend ? "📈" : isTr ? (trKind==="Aporte" ? "⬆️" : trKind==="Resgate" ? "⬇️" : "🔁") : esc(c?.icon || "❓");
   const where = isRend ? (acc(i.accountId)?.name||"") : isTr ? `${acc(i.accountId)?.name||"?"} → ${acc(i.toAccountId)?.name||"?"}` : (i.cardId ? `💳 ${card(i.cardId)?.name||"Cartão"}` : (acc(i.accountId)?.name||"Sem conta"));
   const tags = [i.inst ? i.inst : "", i.fixed ? "fixo" : ""].filter(Boolean).join(" · ");
   const sign = isRend ? (i.amount>=0?"+":"−") : i.type==="inc" ? "+" : (i.type==="exp" ? "−" : "");
@@ -338,7 +339,7 @@ function budgetView(ym){
     const st = r.p>1 ? {cls:"over",t:"estourou",tc:"exp"} : (pace<1 && r.p > pace+0.05 ? {cls:"warn",t:"acima do ritmo",tc:"warn"} : {cls:"",t:"no ritmo",tc:"mut"});
     const disp = r.lim - r.s;
     const sub = r.e.group ? `<div class="meta wrap">${r.e.catIds.map(id=>`${esc(cat(id).name)} ${money(spent[id]||0)}`).join(" · ")}</div>` : "";
-    return `<div class="row click brow" data-act="catfilter" ${r.e.group?`data-ids="${r.e.catIds.join(",")}"`:`data-id="${r.e.catIds[0]}"`}>${ring(r.p,pace,st.cls,44)}<div class="mid"><div class="ttl">${r.e.icon} ${esc(r.e.name)}${r.e.group?' <span class="badge">combinado</span>':""}</div>${sub}<div class="meta">${disp>=0?`Disponível <b class="t1">${money(disp)}</b>`:`Passou <b class="exp">${money(-disp)}</b>`} de ${money(r.lim)}</div></div><div class="bst ${st.tc}">${st.cls==="over"?"⚠ ":st.cls==="warn"?"▲ ":""}${st.t}</div></div>`;
+    return `<div class="row click brow" data-act="catfilter" ${r.e.group?`data-ids="${r.e.catIds.join(",")}"`:`data-id="${r.e.catIds[0]}"`}>${ring(r.p,pace,st.cls,44)}<div class="mid"><div class="ttl">${esc(r.e.icon)} ${esc(r.e.name)}${r.e.group?' <span class="badge">combinado</span>':""}</div>${sub}<div class="meta">${disp>=0?`Disponível <b class="t1">${money(disp)}</b>`:`Passou <b class="exp">${money(-disp)}</b>`} de ${money(r.lim)}</div></div><div class="bst ${st.tc}">${st.cls==="over"?"⚠ ":st.cls==="warn"?"▲ ":""}${st.t}</div></div>`;
   }).join("");
   if(pace>0 && pace<1) h += `<div class="mut" style="font-size:11px;margin-top:8px">O número no anel é o % usado; o tracinho marca onde o gasto deveria estar hoje.</div>`;
   return h;
@@ -378,7 +379,7 @@ function treemap(ym, limit){
     const area = t.w*t.h; const pct = Math.round(t.v/total*100);
     const showName = t.w>16 && t.h>12, showVal = t.w>30 && t.h>18;
     h += `<button class="tmt" data-act="catfilter" ${t.id?`data-id="${t.id}"`:`data-ids="${(t.others||[]).join(",")}"`} title="${esc(t.c?.name||"")}: ${money(t.v)} (${pct}%)" style="left:${t.x}%;top:${t.y/H*100}%;width:${t.w}%;height:${t.h/H*100}%;background:${bg};color:${si<0?"var(--text)":dark?"#fff":"#0b0b0b"}">
-      <span class="tme">${t.c?.icon||"❓"}</span>${showName?`<span class="tmn">${esc(t.c?.name||"Sem categoria")}</span>`:""}${showVal?`<span class="tmv">${money(t.v)} · ${pct}%</span>`:(showName?`<span class="tmv">${pct}%</span>`:"")}</button>`;
+      <span class="tme">${esc(t.c?.icon||"❓")}</span>${showName?`<span class="tmn">${esc(t.c?.name||"Sem categoria")}</span>`:""}${showVal?`<span class="tmv">${money(t.v)} · ${pct}%</span>`:(showName?`<span class="tmv">${pct}%</span>`:"")}</button>`;
   });
   h += `</div><div class="mut" style="font-size:11px;margin-top:6px">Área = valor gasto · toque numa categoria para ver os lançamentos.</div>`;
   return h;
@@ -387,7 +388,7 @@ function catList(ym){
   const rows = catRows(ym); if(!rows.length) return "";
   const prev = {}; catRows(ymAdd(ym,-1)).forEach(r=>prev[r.id]=r.v); const total = rows.reduce((s,r)=>s+r.v,0);
   return `<table class="t" style="margin-top:12px"><tr><th>Categoria</th><th>Valor</th><th>%</th><th>vs ${MES3[+ymAdd(ym,-1).slice(5)-1]}</th></tr>${rows.map(r=>{ const p=prev[r.id]; const d = p ? (r.v-p)/p : null;
-    return `<tr class="click" data-act="catfilter" data-id="${r.id}"><td>${r.c?.icon||"❓"} ${esc(r.c?.name||"Sem categoria")}</td><td>${money(r.v)}</td><td>${Math.round(r.v/total*100)}%</td><td class="${d===null?"mut":d>0?"exp":"inc"}">${d===null?"novo":(d>0?"▲ ":"▼ ")+Math.abs(Math.round(d*100))+"%"}</td></tr>`; }).join("")}</table>`;
+    return `<tr class="click" data-act="catfilter" data-id="${r.id}"><td>${esc(r.c?.icon||"❓")} ${esc(r.c?.name||"Sem categoria")}</td><td>${money(r.v)}</td><td>${Math.round(r.v/total*100)}%</td><td class="${d===null?"mut":d>0?"exp":"inc"}">${d===null?"novo":(d>0?"▲ ":"▼ ")+Math.abs(Math.round(d*100))+"%"}</td></tr>`; }).join("")}</table>`;
 }
 
 /* ---- Lançamentos com filtros ---- */
@@ -418,7 +419,7 @@ function viewTx(){
   let h = `<div class="txbar"><input class="search" id="txSearch" type="search" placeholder="🔍  Buscar por nome ou valor" value="${esc(S.txSearch)}"><button class="fbtn ${nF?"on":""}" data-act="filters">Filtros${nF?` (${nF})`:""}</button></div>`;
   if(nF){
     const TL = {exp:"Despesas",inc:"Receitas",tr:"Transferências",pend:"Pendentes",inv:"Investimentos"};
-    h += `<div class="chips">` + (f!=="all"?`<button class="chip sel" data-act="rmType">${TL[f]} ✕</button>`:"") + [...S.fRec].map(k=>`<button class="chip sel" data-act="rmRec" data-k="${k}">${REC_LABEL[k]} ✕</button>`).join("") + [...S.fAcc].map(k=>`<button class="chip sel" data-act="rmAcc" data-k="${k}">${esc(srcLabel(k))} ✕</button>`).join("") + [...S.fCat].map(id=>`<button class="chip sel" data-act="rmCat" data-k="${id}">${cat(id)?.icon||""} ${esc(cat(id)?.name||"?")} ✕</button>`).join("") + `<button class="chip" data-act="clearF">Limpar</button></div>`;
+    h += `<div class="chips">` + (f!=="all"?`<button class="chip sel" data-act="rmType">${TL[f]} ✕</button>`:"") + [...S.fRec].map(k=>`<button class="chip sel" data-act="rmRec" data-k="${k}">${REC_LABEL[k]} ✕</button>`).join("") + [...S.fAcc].map(k=>`<button class="chip sel" data-act="rmAcc" data-k="${k}">${esc(srcLabel(k))} ✕</button>`).join("") + [...S.fCat].map(id=>`<button class="chip sel" data-act="rmCat" data-k="${id}">${esc(cat(id)?.icon||"")} ${esc(cat(id)?.name||"?")} ✕</button>`).join("") + `<button class="chip" data-act="clearF">Limpar</button></div>`;
   }
   if(!items.length) return h + `<div class="empty">Nenhum lançamento${nF||q?" com esses filtros":" neste mês"}.<br>Toque em <b>+</b> para adicionar.</div>`;
   let inc=0,exp=0; items.forEach(i=>{ if(unconf(i)) return; if(i.type==="inc") inc+=i.amount; if(i.type==="exp") exp+=i.amount; });
@@ -435,7 +436,7 @@ function filtersSheet(){
   let type = S.txFilter; const sa = new Set(S.fAcc), sc = new Set(S.fCat), sr = new Set(S.fRec);
   const used = new Set(monthItems(S.month).map(i=>i.catId));
   const accItems = [...S.cfg.accounts.filter(a=>!a.archived).map(a=>({k:"a:"+a.id, name:a.name, icon:accIcSm(a)})), ...S.cfg.cards.filter(c=>!c.archived).map(c=>({k:"c:"+c.id, name:c.name, icon:cardIcSm(c)}))];
-  const catItems = kind => S.cfg.categories.filter(c=>c.kind===kind && (!c.archived || used.has(c.id))).sort((a,b)=>(!!a.archived-!!b.archived) || (used.has(b.id)-used.has(a.id)) || a.name.localeCompare(b.name)).map(c=>({k:c.id, name:c.archived ? c.name+" (arquivada)" : c.name, icon:c.icon}));
+  const catItems = kind => S.cfg.categories.filter(c=>c.kind===kind && (!c.archived || used.has(c.id))).sort((a,b)=>(!!a.archived-!!b.archived) || (used.has(b.id)-used.has(a.id)) || a.name.localeCompare(b.name)).map(c=>({k:c.id, name:c.archived ? c.name+" (arquivada)" : c.name, icon:esc(c.icon)}));
   const pills = (items, set, grp) => `<div class="pills">${items.map(i=>`<button type="button" class="pill ${set.has(i.k)?"on":""}" data-grp="${grp}" data-k="${i.k}">${i.icon} ${esc(i.name)}</button>`).join("")}</div>`;
   const draw = ()=>{
     const st = $("#sheet") ? $("#sheet").scrollTop : 0;
@@ -513,13 +514,17 @@ function viewMore(){
     <div class="row click" data-act="sync"><div class="ic">☁️</div><div class="mid"><div class="ttl">${DEMO?"Modo de demonstração":hasToken()?"Conectado":Store.everConnected?"Sincronizar agora":"Conectar ao Google Drive"}</div><div class="meta">${DEMO?"Nada é salvo":ls?"Última sincronização "+ls:"Os dados ficam no arquivo “"+DRIVE_FILE+"” do seu Drive"}${Store.dirty&&!DEMO?" · há alterações pendentes":""}</div></div><div class="mut">›</div></div>
     ${Store.everConnected&&!DEMO?`<div class="row click" data-act="disconnect"><div class="ic">🔌</div><div class="mid"><div class="ttl">Desconectar deste aparelho</div><div class="meta">Os dados continuam no Drive</div></div><div class="mut">›</div></div>`:""}
   </div>`;
+  const lockMeta = !lockEnabled() ? "Desativado" : !isEnc() ? "Só digital, sem criptografia. Toque para criar um PIN" : `Criptografado · abre com ${hasBio()?"digital ou PIN":"PIN"}`;
   h += `<div class="sectiontitle">Segurança</div><div class="list">
-    <div class="row click" data-act="${lockEnabled()?"lockOff":"lockOn"}"><div class="ic">🔒</div><div class="mid"><div class="ttl">Bloqueio por digital</div><div class="meta">${lockEnabled()?"Ativado: pede a digital ao abrir e após 2 min em segundo plano":"Desativado"}</div></div><div class="mut">${lockEnabled()?"Desativar":"Ativar"}</div></div>
+    <div class="row click" data-act="${lockEnabled()&&isEnc()?"lockOff":"lockOn"}"><div class="ic">🔒</div><div class="mid"><div class="ttl">Bloqueio e criptografia</div><div class="meta">${lockMeta}</div></div><div class="mut">${lockEnabled()&&isEnc()?"Desativar":"Ativar"}</div></div>
+    ${isEnc()?`<div class="row click" data-act="changePin"><div class="ic">🔢</div><div class="mid"><div class="ttl">Trocar PIN</div></div><div class="mut">›</div></div>`:""}
+    ${lockEnabled()&&!isEnc()?`<div class="row click" data-act="lockOff"><div class="ic">🔓</div><div class="mid"><div class="ttl">Desativar bloqueio</div></div><div class="mut">›</div></div>`:""}
   </div>`;
   h += `<div class="sectiontitle">Dados</div><div class="list">
     <div class="row click" data-act="export" data-fmt="csv"><div class="ic">📄</div><div class="mid"><div class="ttl">Exportar lançamentos (CSV)</div><div class="meta">Arquivo para abrir em planilhas</div></div><div class="mut">›</div></div>
     <div class="row click" data-act="export" data-fmt="json"><div class="ic">💾</div><div class="mid"><div class="ttl">Baixar backup completo</div><div class="meta">Arquivo com todos os dados</div></div><div class="mut">›</div></div>
     <div class="row click" data-act="import"><div class="ic">📥</div><div class="mid"><div class="ttl">Restaurar backup</div><div class="meta">Substitui os dados atuais</div></div><div class="mut">›</div></div>
+    ${DEMO?"":`<div class="row click" data-act="wipe"><div class="ic">🗑️</div><div class="mid"><div class="ttl">Apagar dados deste aparelho</div><div class="meta">O arquivo no Google Drive continua</div></div><div class="mut">›</div></div>`}
   </div>`;
   h += `<div class="sectiontitle">Aplicativo</div><div class="list">
     <div class="row click" data-act="checkUpd"><div class="ic">🔄</div><div class="mid"><div class="ttl">Procurar atualização</div><div class="meta">Versão instalada: v${APP_VERSION}</div></div><div class="mut">›</div></div>
@@ -729,8 +734,8 @@ const byName = (a,b)=> a.name.localeCompare(b.name, "pt-BR", {sensitivity:"base"
 // arquivados sempre no fim (ordem estável: o resto mantém a ordem de antes)
 const archivedLast = list => [...list].sort((a,b)=>(!!a.archived)-(!!b.archived));
 const archTag = (x, word)=> x.archived ? `<div class="meta"><span class="badge">${word}</span></div>` : "";
-function catOptions(kind, sel){ return S.cfg.categories.filter(c=>c.kind===kind && !c.archived).sort(byName).map(c=>`<option value="${c.id}" ${c.id===sel?"selected":""}>${c.icon} ${esc(c.name)}</option>`).join(""); }
-function accOptions(sel){ return S.cfg.accounts.filter(a=>!a.archived).sort(byName).map(a=>`<option value="a:${a.id}" ${("a:"+a.id)===sel?"selected":""}>${a.icon||"🏦"} ${esc(a.name)}</option>`).join(""); }
+function catOptions(kind, sel){ return S.cfg.categories.filter(c=>c.kind===kind && !c.archived).sort(byName).map(c=>`<option value="${esc(c.id)}" ${c.id===sel?"selected":""}>${esc(c.icon)} ${esc(c.name)}</option>`).join(""); }
+function accOptions(sel){ return S.cfg.accounts.filter(a=>!a.archived).sort(byName).map(a=>`<option value="a:${esc(a.id)}" ${("a:"+a.id)===sel?"selected":""}>${esc(a.icon||"🏦")} ${esc(a.name)}</option>`).join(""); }
 function srcOptions(sel, withCards){ let h = `<optgroup label="Contas">${accOptions(sel)}</optgroup>`; if(withCards && S.cfg.cards.length) h += `<optgroup label="Cartões de crédito">${[...S.cfg.cards].sort(byName).map(c=>`<option value="c:${c.id}" ${("c:"+c.id)===sel?"selected":""}>💳 ${esc(c.name)}</option>`).join("")}</optgroup>`; return h; }
 
 function txForm(existing, preset){
@@ -996,7 +1001,7 @@ function payInvoice(key){
 function manageCats(kind="exp"){
   sheetBack = null;
   openSheet(`<h3>Categorias</h3><div class="seg"><button class="${kind==="exp"?"on e":""}" data-k="exp">Despesas</button><button class="${kind==="inc"?"on i":""}" data-k="inc">Receitas</button></div>
-  <div class="list">${archivedLast(S.cfg.categories.filter(c=>c.kind===kind)).map(c=>`<div class="row click ${c.archived?"arch":""}" data-act="editCat" data-id="${c.id}"><div class="ic">${c.icon}</div><div class="mid"><div class="ttl">${esc(c.name)}</div>${archTag(c,"arquivada")}</div><div class="mut">›</div></div>`).join("")}</div>
+  <div class="list">${archivedLast(S.cfg.categories.filter(c=>c.kind===kind)).map(c=>`<div class="row click ${c.archived?"arch":""}" data-act="editCat" data-id="${c.id}"><div class="ic">${esc(c.icon)}</div><div class="mid"><div class="ttl">${esc(c.name)}</div>${archTag(c,"arquivada")}</div><div class="mut">›</div></div>`).join("")}</div>
   <button class="btn" id="newCat" style="margin-top:12px">Nova categoria</button>`);
   $("#sheet").querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>manageCats(b.dataset.k));
   $("#newCat").onclick = ()=>catForm(null, kind);
@@ -1026,9 +1031,9 @@ function budgetsForm(){
   const cats = S.cfg.categories.filter(c=>c.kind==="exp" && !c.archived).sort(byName);
   openSheet(`<h3>Limites mensais</h3><p class="t2" style="margin-top:-6px;font-size:14px">Deixe em branco o que não quiser acompanhar. Gasto em ${ymLabel(S.month)} ao lado.</p><form id="bf">
   <div class="pgh"><span>Limites combinados</span><button type="button" class="linkbtn" data-grp-new>+ Combinar categorias</button></div>
-  ${groups.length ? groups.map(g=>`<div class="f budrow"><span class="bname">${cat(g.catIds[0])?.icon||"🧩"} ${esc(groupName(g))}<br><span class="mut" style="font-size:12px">${g.catIds.map(id=>esc(cat(id).name)).join(" + ")} · gasto ${money(g.catIds.reduce((s,id)=>s+(spent[id]||0),0))}</span><br><button type="button" class="linkbtn" data-grp-edit="${g.id}">Editar</button></span><input name="g:${g.id}" inputmode="numeric" data-money placeholder="—" value="${g.limit?fmtInput(g.limit):""}"></div>`).join("") : `<p class="mut" style="font-size:13px;margin:0 0 8px">Some duas ou mais categorias num limite só, por exemplo Saúde + Cuidados pessoais. Elas continuam separadas nos lançamentos e relatórios.</p>`}
+  ${groups.length ? groups.map(g=>`<div class="f budrow"><span class="bname">${esc(cat(g.catIds[0])?.icon||"🧩")} ${esc(groupName(g))}<br><span class="mut" style="font-size:12px">${g.catIds.map(id=>esc(cat(id).name)).join(" + ")} · gasto ${money(g.catIds.reduce((s,id)=>s+(spent[id]||0),0))}</span><br><button type="button" class="linkbtn" data-grp-edit="${g.id}">Editar</button></span><input name="g:${g.id}" inputmode="numeric" data-money placeholder="—" value="${g.limit?fmtInput(g.limit):""}"></div>`).join("") : `<p class="mut" style="font-size:13px;margin:0 0 8px">Some duas ou mais categorias num limite só, por exemplo Saúde + Cuidados pessoais. Elas continuam separadas nos lançamentos e relatórios.</p>`}
   <div class="pgh"><span>Por categoria</span></div>
-  ${cats.map(c=>{ const g = groupOfCat(c.id); return `<div class="f budrow"><span class="bname">${c.icon} ${esc(c.name)}<br><span class="mut" style="font-size:12px">${g?`no limite “${esc(groupName(g))}”`:`gasto ${money(spent[c.id]||0)}`}</span></span>${g?`<span class="budin">combinado</span>`:`<input name="${c.id}" inputmode="numeric" data-money placeholder="—" value="${S.cfg.budgets[c.id]?fmtInput(S.cfg.budgets[c.id]):""}">`}</div>`; }).join("")}
+  ${cats.map(c=>{ const g = groupOfCat(c.id); return `<div class="f budrow"><span class="bname">${esc(c.icon)} ${esc(c.name)}<br><span class="mut" style="font-size:12px">${g?`no limite “${esc(groupName(g))}”`:`gasto ${money(spent[c.id]||0)}`}</span></span>${g?`<span class="budin">combinado</span>`:`<input name="${c.id}" inputmode="numeric" data-money placeholder="—" value="${S.cfg.budgets[c.id]?fmtInput(S.cfg.budgets[c.id]):""}">`}</div>`; }).join("")}
   <button class="btn" type="submit">Salvar limites</button></form>`);
   const collect = ()=>{ const fd = new FormData($("#bf")); const b = {}; const gl = {};
     for(const [k,v] of fd.entries()){ const n = parseMoney(v); if(k.startsWith("g:")) gl[k.slice(2)] = n>0 ? n : 0; else if(n>0) b[k] = n; }
@@ -1046,7 +1051,7 @@ function groupForm(g){
   const draw = ()=>{
     const f0 = $("#gf"); const keep = f0 ? {name:f0.gname.value, limit:f0.glimit.value} : {};
     openSheet(`<h3>${g?"Editar limite combinado":"Combinar categorias"}</h3><form id="gf">
-      <div class="f gcats"><span>Categorias (escolha duas ou mais)</span><div class="pills" style="margin-top:6px">${cats.map(c=>`<button type="button" class="pill ${sel.has(c.id)?"on":""}" data-c="${c.id}">${c.icon} ${esc(c.name)}</button>`).join("")}</div></div>
+      <div class="f gcats"><span>Categorias (escolha duas ou mais)</span><div class="pills" style="margin-top:6px">${cats.map(c=>`<button type="button" class="pill ${sel.has(c.id)?"on":""}" data-c="${c.id}">${esc(c.icon)} ${esc(c.name)}</button>`).join("")}</div></div>
       <label class="f">Nome <span class="mut">(opcional)</span><input name="gname" maxlength="40" placeholder="${esc([...sel].map(id=>cat(id)?.name).join(" + ") || "Ex.: Saúde e cuidados")}" value="${esc(keep.name??(g?.name||""))}"></label>
       <label class="f">Limite mensal<input name="glimit" inputmode="numeric" data-money placeholder="0,00" value="${esc(keep.limit??(g&&g.limit?fmtInput(g.limit):""))}"></label>
       <button class="btn" type="submit">Salvar</button>
@@ -1074,7 +1079,9 @@ function exportData(fmt){
   if(fmt==="csv"){
     const rows=[["data","tipo","descricao","categoria","conta","cartao","valor","pago","parcela","observacao"]];
     allItems().sort((a,b)=>a.date<b.date?-1:1).forEach(i=>rows.push([i.date, {exp:"despesa",inc:"receita",tr:"transferencia",rend:"rendimento"}[i.type], i.desc, cat(i.catId)?.name||"", i.type==="tr"?`${acc(i.accountId)?.name||""} > ${acc(i.toAccountId)?.name||""}`:(acc(i.accountId)?.name||""), card(i.cardId)?.name||"", String(i.type==="exp"?-i.amount:i.amount).replace(".",","), i.paid?"sim":"não", i.inst||"", i.notes||""]));
-    downloadFile(`bolso-lancamentos-${stamp}.csv`, "﻿"+rows.map(r=>r.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(";")).join("\n"), "text/csv;charset=utf-8");
+    // Texto que começa com = + - @ (ou tab/enter) viraria fórmula no Excel: ganha um ' na frente. A coluna de valor (6) é número e fica como está.
+    const cell = (v, ix) => { let t = String(v??""); if(ix!==6 && /^[=+\-@\t\r]/.test(t)) t = "'"+t; return `"${t.replace(/"/g,'""')}"`; };
+    downloadFile(`bolso-lancamentos-${stamp}.csv`, "﻿"+rows.map(r=>r.map(cell).join(";")).join("\n"), "text/csv;charset=utf-8");
   } else downloadFile(`bolso-backup-${stamp}.json`, JSON.stringify(snapshot()), "application/json");
   toast("Arquivo baixado.");
 }
@@ -1095,7 +1102,7 @@ function importForm(){
 
 
 /* ============ Configuração ============ */
-const APP_VERSION = "1.6.1";
+const APP_VERSION = "1.7.0";
 const GOOGLE_CLIENT_ID = "157023250608-ke632c5rqisp7v3nkpqupru6caj9nulf.apps.googleusercontent.com";
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const DRIVE_FILE = "bolso-dados.json";
@@ -1113,9 +1120,9 @@ function snapshot(){ return {app:"bolso", schema:1, savedAt:new Date().toISOStri
 function syncMeta(){ return {fileId:Store.fileId, remoteVersion:Store.remoteVersion, folderId:Store.folderId, copiesId:Store.copiesId, organized:Store.organized, dirty:Store.dirty, lastBackup:Store.lastBackup, everConnected:Store.everConnected, lastSync:Store.lastSync}; }
 let persistT = null;
 function persistLocal(now){
-  if(DEMO || !S.cfg) return;
+  if(DEMO || !S.cfg || (isEnc() && !dataKey)) return; // criptografia ativa sem a chave: nunca grava em texto puro
   clearTimeout(persistT);
-  const run = async ()=>{ try{ await kvSet("data", snapshot()); await kvSet("sync", syncMeta()); }catch(e){ toast("Não foi possível salvar neste aparelho."); } };
+  const run = async ()=>{ try{ await kvPutData("data", snapshot()); await kvSet("sync", syncMeta()); }catch(e){ toast("Não foi possível salvar neste aparelho."); } };
   if(now) return run(); persistT = setTimeout(run, 200);
 }
 function markChanged(){ dataRev++; Store.dirty = true; persistLocal(); renderSync(); scheduleSync(); }
@@ -1132,7 +1139,74 @@ function migrateInv(){
   }
   markChanged();
 }
-function validBackup(d){ return d && d.app==="bolso" && d.config && typeof d.config==="object" && (!d.months || typeof d.months==="object"); }
+function validBackup(d){ return !!(d && d.app==="bolso" && d.config && typeof d.config==="object" && (!d.months || typeof d.months==="object") && checkData(d)); }
+/* Confere os dados antes de irem para a tela (backup restaurado, arquivo do Drive ou dados do aparelho).
+   Tudo o que entra em HTML sem passar por esc() (ids, ícones, datas, dias do cartão) precisa ter formato seguro.
+   Conserta em vez de recusar, para nunca travar dados reais: id fora do padrão ganha um id seguro fixo
+   (o mesmo em todos os lugares onde aparece), ícone estranho vira o padrão, número em texto vira número.
+   Só recusa o que não dá para consertar, como uma data que não é data. */
+const ID_RE = /^[\w.:-]{1,80}$/, DATE_RE = /^\d{4}-\d{2}-\d{2}$/, YM_RE = /^\d{4}-\d{2}$/;
+const iconOk = s => typeof s==="string" && s.length<=16 && !/[<>&"'`\\=]/.test(s);
+function safeId(v){
+  if(v==null || v==="") return v;
+  if(typeof v==="number" && Number.isFinite(v)) v = String(v);
+  if(typeof v!=="string") throw 0;
+  if(ID_RE.test(v)) return v;
+  let h = 2166136261; for(const ch of v){ h ^= ch.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; } // FNV-1a: mesmo texto, mesmo id
+  return "x" + h.toString(36) + v.length.toString(36);
+}
+function checkData(d){
+  try{
+    const c = d.config;
+    const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+    const str = v => v==null ? "" : String(v);
+    const day = v => Math.min(31, Math.max(1, Math.round(num(v)) || 1));
+    const date = v => { if(typeof v==="string" && DATE_RE.test(v)) return v; const t = new Date(v); if(v==null || isNaN(t)) throw 0; return t.toISOString().slice(0,10); };
+    const ids = (o, ...ks) => ks.forEach(k=>{ if(k in o) o[k] = safeId(o[k]); });
+    const obj = k => { if(c[k]==null) return {}; if(typeof c[k]!=="object" || Array.isArray(c[k])) throw 0; return c[k]; };
+    for(const k of ["accounts","cards","categories","budgetGroups"]) if(c[k]!=null && !Array.isArray(c[k])) return false;
+    for(const a of c.accounts||[]){
+      if(!a || typeof a!=="object") return false; ids(a, "id");
+      a.name = str(a.name); a.initial = num(a.initial);
+      if(a.icon!=null && !iconOk(a.icon)) a.icon = "🏦";
+      if(a.kind!=null && a.kind!=="dia" && a.kind!=="inv") delete a.kind;
+      if(a.goal!=null) a.goal = num(a.goal) || null;
+      if(a.goalDate!=null && !YM_RE.test(a.goalDate)) a.goalDate = null;
+    }
+    for(const x of c.cards||[]){
+      if(!x || typeof x!=="object") return false; ids(x, "id", "accountId");
+      x.name = str(x.name); x.limit = num(x.limit); x.closeDay = day(x.closeDay); x.dueDay = day(x.dueDay);
+    }
+    for(const x of c.categories||[]){
+      if(!x || typeof x!=="object") return false; ids(x, "id");
+      x.name = str(x.name); if(!iconOk(x.icon)) x.icon = "❓"; if(x.kind!=="exp" && x.kind!=="inc") x.kind = "exp";
+    }
+    for(const g of c.budgetGroups||[]){
+      if(!g || typeof g!=="object") return false; ids(g, "id");
+      g.catIds = Array.isArray(g.catIds) ? g.catIds.map(safeId) : []; g.name = str(g.name); g.limit = num(g.limit);
+    }
+    const bud = obj("budgets"), nb = {}; for(const k in bud) nb[safeId(k)] = num(bud[k]); if(c.budgets!=null) c.budgets = nb;
+    const ip = obj("invoicePaid"), ni = {};
+    for(const k in ip){ const [ci, ym] = k.split("|"); const p = ip[k]; if(!YM_RE.test(ym||"") || !p || typeof p!=="object") continue;
+      ids(p, "accountId"); p.amount = num(p.amount); ni[safeId(ci)+"|"+ym] = p; }
+    if(c.invoicePaid!=null) c.invoicePaid = ni;
+    if(d.months!=null && (typeof d.months!=="object" || Array.isArray(d.months))) return false;
+    const months = {};
+    for(const ym in d.months||{}){
+      if(!Array.isArray(d.months[ym])) return false;
+      for(const i of d.months[ym]){
+        if(!i || typeof i!=="object") return false;
+        ids(i, "id", "accountId", "toAccountId", "cardId", "catId", "group");
+        i.date = date(i.date); i.amount = num(i.amount);
+        if(i.desc!=null) i.desc = str(i.desc); if(i.notes!=null) i.notes = str(i.notes); if(i.inst!=null) i.inst = str(i.inst);
+        if(i.inv!=null && !YM_RE.test(i.inv)) delete i.inv;
+        (months[ymOf(i.date)] ||= []).push(i);
+      }
+    }
+    if(d.months!=null) d.months = months;
+    return true;
+  }catch(e){ return false; }
+}
 /* Lançamentos fixos e parcelados que chegaram sem "group" (ex.: importados) ganham um,
    para que editar/excluir possa perguntar "somente este / este e os próximos / todos".
    Parcelas: mesma conta/cartão, categoria, descrição, total de parcelas e mês da 1ª parcela.
@@ -1152,7 +1226,7 @@ function migrateGroups(){
   }
   for(const k in series){ const list = series[k]; if(list.length < 2) continue; const g = newId(); list.forEach(i=>{ i.group = g; changed++; }); }
   S.cfg.grpV1 = true;
-  if(before && changed) kvSet("antes-series-"+todayStr(), JSON.parse(before)).catch(()=>{});
+  if(before && changed) kvPutData("antes-series-"+todayStr(), JSON.parse(before)).catch(()=>{});
   markChanged();
 }
 function applyData(d){ dataRev++; S.cfg = normalizeCfg(d.config); S.months = d.months || {}; migrateInv(); migrateGroups(); }
@@ -1163,8 +1237,9 @@ async function initStore(){
   try{ d = await kvGet("data"); m = await kvGet("sync"); }catch(e){ setBanner("Este navegador não permite guardar dados. Use o Chrome atualizado, fora da aba anônima."); }
   if(m) Object.assign(Store, m);
   try{ S.name = localStorage.getItem("bolso-name") || ""; }catch(e){}
+  if(d && d.enc){ if(dataKey) d = await decObj(d); else { encPending = d; d = null; } } // cifrado: abre depois da digital ou do PIN
   if(validBackup(d)) applyData(d);
-  S.ready = true; render(); renderSync();
+  S.ready = true; render(); renderSync(); pruneOldCopies();
 }
 
 /* ---- Login Google (somente acesso aos arquivos criados pelo próprio app) ---- */
@@ -1332,50 +1407,212 @@ function renderSync(){
 }
 function setBanner(t){ $("#banner").innerHTML = t ? `<div class="banner">${esc(t)}</div>` : ""; }
 
-/* ============ Bloqueio por digital (WebAuthn, só neste aparelho) ============ */
+/* ============ Bloqueio e criptografia dos dados neste aparelho ============
+   Os dados guardados no IndexedDB são cifrados (AES-GCM) com uma chave aleatória (a "chave dos dados").
+   Essa chave fica guardada duas vezes, cada uma trancada por uma "fechadura":
+   - digital: chave derivada da extensão PRF do WebAuthn (só existe no autenticador do aparelho);
+   - PIN: chave derivada do PIN com PBKDF2 (600 mil rodadas).
+   Qualquer uma das duas abre os dados. Sem a digital (aparelho sem suporte ou falha), vale o PIN.
+   Esqueceu o PIN: "Apagar dados deste aparelho" e baixar de novo do Drive.
+   Bloqueio antigo (v1, só digital, sem PIN): continua funcionando e oferece ativar a criptografia. */
 const LOCK_KEY = "bolso-lock";
+const PBKDF2_ITER = 600000, PIN_MIN = 6;
+const PRF_SALT = new TextEncoder().encode("bolso-chave-local-v1");
 const b64e = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const b64d = s => Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")), c=>c.charCodeAt(0));
 function lockInfo(){ try{ return JSON.parse(localStorage.getItem(LOCK_KEY) || "null"); }catch(e){ return null; } }
-const lockEnabled = ()=> !DEMO && !!(lockInfo() && lockInfo().credId);
+function saveLockInfo(o){ localStorage.setItem(LOCK_KEY, JSON.stringify(o)); }
+const lockEnabled = ()=> { if(DEMO) return false; const i = lockInfo(); return !!(i && (i.credId || i.pin)); };
+const isEnc = ()=> { const i = lockInfo(); return !DEMO && !!(i && i.pin); }; // com PIN = dados cifrados
+const hasBio = ()=> { const i = lockInfo(); return !!(i && i.credId && (!i.pin || i.bio)); }; // a digital abre (no v1, só destrava a tela)
+let dataKey = null; // chave dos dados, só na memória e não exportável
+let encPending = null; // dados cifrados lidos do aparelho, esperando o desbloqueio
 async function lockAvailable(){ try{ return !!(window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); }catch(e){ return false; } }
-async function enableLock(){
-  if(!await lockAvailable()) return toast("Este aparelho não oferece desbloqueio por digital para sites.");
-  try{
-    const cred = await navigator.credentials.create({ publicKey:{
-      challenge: crypto.getRandomValues(new Uint8Array(32)),
-      rp: { name:"Bolso" },
-      user: { id: crypto.getRandomValues(new Uint8Array(16)), name:"bolso", displayName:"Bolso" },
-      pubKeyCredParams: [{type:"public-key", alg:-7},{type:"public-key", alg:-257}],
-      authenticatorSelection: { authenticatorAttachment:"platform", userVerification:"required", residentKey:"discouraged" },
-      attestation: "none", timeout: 60000 }});
-    localStorage.setItem(LOCK_KEY, JSON.stringify({credId: b64e(cred.rawId)}));
-    toast("Bloqueio por digital ativado."); render();
-  }catch(e){ toast("Bloqueio não ativado."); }
+
+/* ---- Criptografia ---- */
+const aesKey = (raw, uses) => crypto.subtle.importKey("raw", raw, "AES-GCM", false, uses);
+async function pinKey(pin, salt, iter){
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({name:"PBKDF2", hash:"SHA-256", salt, iterations:iter}, base, {name:"AES-GCM", length:256}, false, ["encrypt","decrypt"]);
+}
+async function prfKey(out){
+  const base = await crypto.subtle.importKey("raw", out, "HKDF", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({name:"HKDF", hash:"SHA-256", salt:new Uint8Array(32), info:new TextEncoder().encode("bolso-fechadura-digital")}, base, {name:"AES-GCM", length:256}, false, ["encrypt","decrypt"]);
+}
+async function seal(key, bytes){ const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = await crypto.subtle.encrypt({name:"AES-GCM", iv}, key, bytes); return {iv:b64e(iv), ct:b64e(ct)}; }
+async function unseal(key, box){ return new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM", iv:b64d(box.iv)}, key, b64d(box.ct))); }
+async function encObj(obj){ return {enc:1, ...(await seal(dataKey, new TextEncoder().encode(JSON.stringify(obj))))}; }
+async function decObj(v){ return JSON.parse(new TextDecoder().decode(await unseal(dataKey, v))); }
+/* Grava dados no aparelho: cifrados quando a criptografia está ativa. Sem a chave na memória, não grava (nunca em texto puro). */
+async function kvPutData(k, obj){ if(isEnc()){ if(!dataKey) throw new Error("sem chave"); return kvSet(k, await encObj(obj)); } return kvSet(k, obj); }
+async function kvKeys(){ const db=await idb(); return new Promise((res,rej)=>{ const q=db.transaction("kv").objectStore("kv").getAllKeys(); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); }); }
+async function kvDel(k){ const db=await idb(); return new Promise((res,rej)=>{ const tx=db.transaction("kv","readwrite"); tx.objectStore("kv").delete(k); tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error); }); }
+/* Regrava tudo o que é dado (menos "sync", que só tem ids de arquivos) no modo atual: cifrado ou não. */
+async function rewriteAll(oldKey){
+  for(const k of await kvKeys()){
+    if(k==="sync") continue;
+    let v = await kvGet(k); if(!v) continue;
+    if(v.enc){ const kk = oldKey || dataKey; if(!kk) continue; v = JSON.parse(new TextDecoder().decode(await unseal(kk, v))); }
+    if(k==="data" && S.cfg) v = snapshot();
+    await kvPutData(k, v);
+  }
+}
+/* Cópias "antes-series-AAAA-MM-DD" (ver migrateGroups) são apagadas depois de 60 dias. */
+async function pruneOldCopies(){
+  try{ const lim = new Date(Date.now() - 60*864e5).toISOString().slice(0,10);
+    for(const k of await kvKeys()){ const m = /^antes-series-(\d{4}-\d{2}-\d{2})$/.exec(k); if(m && m[1] < lim) await kvDel(k); } }catch(e){}
+}
+
+/* ---- WebAuthn ---- */
+async function bioCreate(){
+  const cred = await navigator.credentials.create({ publicKey:{
+    challenge: crypto.getRandomValues(new Uint8Array(32)),
+    rp: { name:"Bolso" },
+    user: { id: crypto.getRandomValues(new Uint8Array(16)), name:"bolso", displayName:"Bolso" },
+    pubKeyCredParams: [{type:"public-key", alg:-7},{type:"public-key", alg:-257}],
+    authenticatorSelection: { authenticatorAttachment:"platform", userVerification:"required", residentKey:"preferred" },
+    extensions: { prf: {} },
+    attestation: "none", timeout: 60000 }});
+  const prf = cred.getClientExtensionResults && cred.getClientExtensionResults().prf;
+  return { credId: b64e(cred.rawId), prf: !!(prf && prf.enabled) };
+}
+/* Pede a digital. Devolve a saída do PRF (ou null, se o aparelho não oferece PRF). Lança erro se a digital falhar. */
+async function bioGet(credId){
+  const r = await navigator.credentials.get({ publicKey:{ challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials:[{type:"public-key", id:b64d(credId)}], userVerification:"required", timeout:60000, extensions:{ prf:{ eval:{ first:PRF_SALT } } } }});
+  const p = r.getClientExtensionResults && r.getClientExtensionResults().prf;
+  return p && p.results && p.results.first ? new Uint8Array(p.results.first) : null;
+}
+
+/* ---- Ativar, trocar PIN, desativar ---- */
+function pinSheet(title, intro, onOk){
+  openSheet(`<h3>${esc(title)}</h3><p class="t2" style="margin-top:-6px;font-size:14px">${intro}</p><form id="pinf">
+    <label class="f">PIN <span class="mut">(mínimo ${PIN_MIN} dígitos)</span><input name="p1" type="password" inputmode="numeric" autocomplete="new-password" minlength="${PIN_MIN}" maxlength="64" required></label>
+    <label class="f">Repita o PIN<input name="p2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="64" required></label>
+    <button type="button" class="linkbtn" id="pinLetters" style="margin:-4px 0 12px">Usar letras também</button>
+    <button class="btn" type="submit">Continuar</button></form>`);
+  const f = $("#pinf");
+  $("#pinLetters").onclick = ()=>{ f.p1.inputMode = f.p2.inputMode = "text"; $("#pinLetters").remove(); f.p1.focus(); };
+  f.onsubmit = async e=>{ e.preventDefault(); const p = f.p1.value;
+    if(p.length < PIN_MIN) return toast(`O PIN precisa ter pelo menos ${PIN_MIN} caracteres.`);
+    if(/^(\d)\1+$/.test(p) || "0123456789012345678909876543210".includes(p)) return toast("Esse PIN é fácil demais. Escolha outro.");
+    if(p !== f.p2.value) return toast("Os dois PINs não são iguais.");
+    f.querySelector("button[type=submit]").disabled = true; await onOk(p); };
+}
+function enableLock(){
+  pinSheet("Ativar bloqueio", "Os dados deste aparelho passam a ficar criptografados. Para abrir, use a digital ou este PIN. <b>Se esquecer o PIN e a digital falhar, os dados precisam ser baixados de novo do Drive.</b>", async pin=>{
+    try{
+      const raw = crypto.getRandomValues(new Uint8Array(32));
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const info = { v:2, pin:{ salt:b64e(salt), iter:PBKDF2_ITER, ...(await seal(await pinKey(pin, salt, PBKDF2_ITER), raw)) } };
+      let bioMsg = "";
+      if(await lockAvailable()){
+        try{
+          const c = await bioCreate(); info.credId = c.credId;
+          const out = await bioGet(c.credId);
+          if(out) info.bio = await seal(await prfKey(out), raw);
+          else bioMsg = " Este aparelho não permite usar a digital para abrir os dados criptografados: use o PIN.";
+        }catch(e){ delete info.credId; bioMsg = " A digital não foi configurada: use o PIN."; }
+      } else bioMsg = " Este aparelho não oferece digital para sites: use o PIN.";
+      const old = dataKey; dataKey = await aesKey(raw, ["encrypt","decrypt"]); raw.fill(0);
+      saveLockInfo(info); await rewriteAll(old); await persistLocal(true);
+      closeSheet(); render(); toast("Bloqueio ativado e dados criptografados." + bioMsg);
+    }catch(e){ toast("Não foi possível ativar o bloqueio."); closeSheet(); }
+  });
+}
+function changePin(){
+  if(!dataKey) return;
+  pinSheet("Trocar PIN", "Escolha o novo PIN. A digital continua funcionando.", async pin=>{
+    try{
+      // A chave dos dados na memória não é exportável. Por isso, trocar o PIN cria uma chave nova e regrava tudo com ela.
+      const raw = crypto.getRandomValues(new Uint8Array(32)); const salt = crypto.getRandomValues(new Uint8Array(16));
+      const info = lockInfo();
+      info.pin = { salt:b64e(salt), iter:PBKDF2_ITER, ...(await seal(await pinKey(pin, salt, PBKDF2_ITER), raw)) };
+      if(info.credId){ try{ const out = await bioGet(info.credId); info.bio = out ? await seal(await prfKey(out), raw) : null; }catch(e){ info.bio = null; } }
+      const old = dataKey; dataKey = await aesKey(raw, ["encrypt","decrypt"]); raw.fill(0);
+      saveLockInfo(info); await rewriteAll(old); await persistLocal(true);
+      closeSheet(); render(); toast(info.credId && !info.bio ? "PIN trocado. A digital não respondeu: por enquanto, só o PIN abre." : "PIN trocado.");
+    }catch(e){ toast("Não foi possível trocar o PIN."); closeSheet(); }
+  });
 }
 async function disableLock(){
-  if(!await confirmBox("Desativar bloqueio","O Bolso vai abrir sem pedir a digital neste aparelho.",[{label:"Desativar",value:1,cls:"danger"}])) return;
-  try{ localStorage.removeItem(LOCK_KEY); }catch(e){} render(); toast("Bloqueio desativado.");
+  if(!await confirmBox("Desativar bloqueio","O Bolso vai abrir sem pedir digital nem PIN, e os dados deste aparelho deixam de ser criptografados.",[{label:"Desativar",value:1,cls:"danger"}])) return;
+  try{ const old = dataKey; localStorage.removeItem(LOCK_KEY); await rewriteAll(old); dataKey = null; await persistLocal(true); }catch(e){} render(); toast("Bloqueio desativado.");
 }
+
+/* ---- Tela de bloqueio ---- */
 let locked = false, hiddenAt = 0;
-// Lembra, só nesta aba e por pouco tempo, que o app estava desbloqueado.
-// Assim, puxar para atualizar (recarregar a página) não pede a digital de novo;
-// fechar o app ou ficar fora mais que LOCK_AFTER_MS continua bloqueando.
+// Bloqueio antigo (sem criptografia): lembra, só nesta aba e por pouco tempo, que o app estava desbloqueado,
+// para que recarregar a página não peça a digital de novo. Com criptografia a chave só existe na memória,
+// então recarregar sempre pede digital ou PIN.
 const UNLOCK_KEY = "bolso-unlocked-at";
 function markUnlocked(){ try{ sessionStorage.setItem(UNLOCK_KEY, String(Date.now())); }catch(e){} }
 function recentlyUnlocked(){ try{ const t = Number(sessionStorage.getItem(UNLOCK_KEY) || 0); return t > 0 && Date.now() - t < LOCK_AFTER_MS; }catch(e){ return false; } }
-function showLock(){ locked = true; try{ sessionStorage.removeItem(UNLOCK_KEY); }catch(e){} document.body.classList.add("locked"); $("#lockMsg").textContent = ""; }
+function lockWait(){ const i = lockInfo(); return i && i.until ? Math.max(0, i.until - Date.now()) : 0; }
+function showLock(){
+  locked = true; try{ sessionStorage.removeItem(UNLOCK_KEY); }catch(e){}
+  document.body.classList.add("locked"); $("#lockMsg").textContent = ""; $("#forgotBox").hidden = true; $("#lockMain").hidden = false;
+  $("#unlockBtn").hidden = !hasBio(); $("#pinForm").hidden = !isEnc(); $("#pinIn").value = "";
+  $("#lockHint").textContent = isEnc() ? (hasBio() ? "Use a digital ou o PIN para abrir." : "Digite o PIN para abrir.") : "Use a digital ou o desbloqueio do celular para abrir.";
+}
+async function openWithRaw(raw){ dataKey = await aesKey(raw, ["encrypt","decrypt"]); raw.fill(0); await afterKey(); }
+async function afterKey(){
+  if(encPending){ const d = await decObj(encPending); encPending = null; if(validBackup(d)) applyData(d); }
+  const i = lockInfo(); if(i && i.fails){ delete i.fails; delete i.until; saveLockInfo(i); }
+  hideLock();
+}
 async function unlock(){
   const info = lockInfo(); if(!info){ hideLock(); return; }
+  if(!hasBio()) return;
   try{
-    await navigator.credentials.get({ publicKey:{ challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials:[{type:"public-key", id:b64d(info.credId)}], userVerification:"required", timeout:60000 }});
-    hideLock();
-  }catch(e){ $("#lockMsg").textContent = "Não foi possível confirmar. Tente de novo."; }
+    const out = await bioGet(info.credId);
+    if(!info.pin){ hideLock(); offerEncryption(); return; } // bloqueio antigo: a digital só destrava a tela
+    if(!out || !info.bio) throw new Error("sem prf");
+    await openWithRaw(await unseal(await prfKey(out), info.bio));
+  }catch(e){ $("#lockMsg").textContent = isEnc() ? "A digital não funcionou. Use o PIN." : "Não foi possível confirmar. Tente de novo."; if(isEnc()) $("#pinIn").focus(); }
 }
-function hideLock(){ locked = false; markUnlocked(); document.body.classList.remove("locked"); render(); renderSync(); if(hasToken()) syncNow(); }
+async function unlockPin(e){
+  e.preventDefault();
+  const info = lockInfo(); if(!info || !info.pin) return;
+  const w = lockWait(); if(w) { $("#lockMsg").textContent = `Muitas tentativas. Espere ${Math.ceil(w/1000)} s.`; return; }
+  const pin = $("#pinIn").value; if(!pin) return;
+  $("#lockMsg").textContent = "Abrindo…";
+  try{ await openWithRaw(await unseal(await pinKey(pin, b64d(info.pin.salt), info.pin.iter), info.pin)); }
+  catch(err){
+    if(dataKey){ $("#lockMsg").textContent = "Não foi possível abrir os dados."; return; }
+    info.fails = (info.fails||0) + 1; if(info.fails >= 5) info.until = Date.now() + 30000 * 2 ** Math.min(6, info.fails - 5); // 30 s, 1 min, 2 min… até 32 min
+    saveLockInfo(info); $("#pinIn").value = "";
+    $("#lockMsg").textContent = info.until && info.until > Date.now() ? `PIN errado. Espere ${Math.ceil(lockWait()/1000)} s para tentar de novo.` : "PIN errado.";
+  }
+}
+function hideLock(){ locked = false; if(!isEnc()) markUnlocked(); document.body.classList.remove("locked"); render(); renderSync(); if(hasToken()) syncNow(); }
+/* Quem usa o bloqueio antigo (só digital) é convidado uma vez a criar o PIN e criptografar os dados. */
+function offerEncryption(){
+  const i = lockInfo(); if(!i || i.pin || i.offered) return; i.offered = true; saveLockInfo(i);
+  setTimeout(()=>confirmBox("Criptografar os dados", "Agora o Bolso pode criptografar os dados deste aparelho. Você cria um PIN, que abre o app junto com a digital.", [{label:"Criar PIN", value:1}]).then(ok=>{ if(ok) enableLock(); }), 300);
+}
+
+/* ---- Apagar dados deste aparelho (também é a saída para quem esqueceu o PIN) ---- */
+async function wipeDevice(){
+  if(Store.token){ try{ google.accounts.oauth2.revoke(Store.token, ()=>{}); }catch(e){} }
+  Store.token = null; dataKey = null; S.cfg = null; S.ready = false; clearTimeout(persistT); clearTimeout(syncT);
+  try{ (await idbP)?.close(); }catch(e){}
+  await new Promise(res=>{ const r = indexedDB.deleteDatabase("bolso"); r.onsuccess = r.onerror = r.onblocked = ()=>res(); });
+  try{ Object.keys(localStorage).filter(k=>k.startsWith("bolso-")).forEach(k=>localStorage.removeItem(k)); sessionStorage.clear(); }catch(e){}
+  location.replace(location.pathname);
+}
+async function askWipe(){
+  const extra = Store.dirty ? " Há alterações que ainda não foram para o Drive: elas serão perdidas." : "";
+  if(await confirmBox("Apagar dados deste aparelho", "Apaga os lançamentos, o bloqueio e o login guardados neste aparelho. O arquivo no Google Drive não é apagado: depois é só conectar de novo." + extra, [{label:"Apagar deste aparelho", value:1, cls:"danger"}])) wipeDevice();
+}
+
 document.addEventListener("visibilitychange", ()=>{
-  if(document.hidden){ hiddenAt = Date.now(); if(!locked) markUnlocked(); persistLocal(true); return; }
-  if(lockEnabled() && !locked && hiddenAt && Date.now()-hiddenAt > LOCK_AFTER_MS){ showLock(); return; }
+  if(document.hidden){
+    hiddenAt = Date.now(); if(!locked && !isEnc()) markUnlocked(); persistLocal(true);
+    if(lockEnabled()) document.body.classList.add("veil"); // esconde os valores na miniatura da troca de apps
+    return;
+  }
+  document.body.classList.remove("veil");
+  if(lockEnabled() && !locked && hiddenAt && Date.now()-hiddenAt > LOCK_AFTER_MS){ showLock(); if(hasBio()) unlock(); return; }
   if(!locked && hasToken()) syncNow();
   checkUpdate();
 });
@@ -1383,7 +1620,7 @@ window.addEventListener("online", ()=>{ renderSync(); scheduleSync(); });
 window.addEventListener("offline", renderSync);
 // Só redesenha se a LARGURA mudar: abrir o teclado do celular muda a altura e, redesenhando, o campo perdia o foco (a busca fechava o teclado).
 let resizeT, lastW = window.innerWidth; window.addEventListener("resize", ()=>{ if(window.innerWidth===lastW) return; lastW = window.innerWidth; clearTimeout(resizeT); resizeT = setTimeout(render, 150); });
-window.addEventListener("pagehide", ()=>{ if(!locked) markUnlocked(); persistLocal(true); });
+window.addEventListener("pagehide", ()=>{ if(!locked && !isEnc()) markUnlocked(); persistLocal(true); });
 
 /* ============ Boas-vindas (sem dados ainda) ============ */
 function viewWelcome(){
@@ -1512,18 +1749,24 @@ document.addEventListener("click", e=>{
   else if(a==="disconnect") disconnectDrive();
   else if(a==="lockOn") enableLock();
   else if(a==="lockOff") disableLock();
+  else if(a==="changePin") changePin();
+  else if(a==="wipe") askWipe();
   else if(a==="startEmpty"){ S.cfg = defaultConfig(); S.cfg.invV1 = true; S.cfg.grpV1 = true; S.months = {}; markChanged(); render(); }
 });
 document.addEventListener("input", e=>{ if(e.target.id==="txSearch"){ S.txSearch=e.target.value; const pos=e.target.selectionStart; render(); const s=$("#txSearch"); s.focus(); s.setSelectionRange(pos,pos); } });
 $("#fab").onclick = ()=>{ if(S.ready && S.cfg) txForm(null); };
 $("#unlockBtn").onclick = unlock;
+$("#pinForm").onsubmit = unlockPin;
+$("#forgotBtn").onclick = ()=>{ $("#lockMain").hidden = true; $("#forgotBox").hidden = false; };
+$("#forgotBack").onclick = ()=>{ $("#forgotBox").hidden = true; $("#lockMain").hidden = false; };
+$("#forgotWipe").onclick = wipeDevice;
 $("#updBtn").onclick = applyUpdate;
 $("#prevM").onclick = ()=>{ S.month=ymAdd(S.month,-1); if(S.tab==="cards") S.cardInv=S.month; render(); };
 $("#nextM").onclick = ()=>{ S.month=ymAdd(S.month,1); if(S.tab==="cards") S.cardInv=S.month; render(); };
 
 
 /* ============ Início ============ */
-if(lockEnabled() && !recentlyUnlocked()) showLock();
-initStore().then(()=>{ if(lockEnabled() && locked) unlock(); });
+if(lockEnabled() && (isEnc() || !recentlyUnlocked())) showLock();
+initStore().then(()=>{ if(lockEnabled() && locked && hasBio()) unlock(); else if(lockEnabled() && !locked) offerEncryption(); });
 initGoogle();
 setupSW();
