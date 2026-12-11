@@ -1102,7 +1102,7 @@ function importForm(){
 
 
 /* ============ Configuração ============ */
-const APP_VERSION = "1.7.0";
+const APP_VERSION = "1.7.1";
 const GOOGLE_CLIENT_ID = "157023250608-ke632c5rqisp7v3nkpqupru6caj9nulf.apps.googleusercontent.com";
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const DRIVE_FILE = "bolso-dados.json";
@@ -1418,7 +1418,8 @@ function setBanner(t){ $("#banner").innerHTML = t ? `<div class="banner">${esc(t
 const LOCK_KEY = "bolso-lock";
 const PBKDF2_ITER = 600000, PIN_MIN = 6;
 const PRF_SALT = new TextEncoder().encode("bolso-chave-local-v1");
-const b64e = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+// Em pedaços: espalhar um array grande em fromCharCode(...) estoura a pilha (dados reais têm vários MB).
+const b64e = buf => { const u = new Uint8Array(buf); let s = ""; for(let i=0; i<u.length; i+=0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i+0x8000)); return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); };
 const b64d = s => Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")), c=>c.charCodeAt(0));
 function lockInfo(){ try{ return JSON.parse(localStorage.getItem(LOCK_KEY) || "null"); }catch(e){ return null; } }
 function saveLockInfo(o){ localStorage.setItem(LOCK_KEY, JSON.stringify(o)); }
@@ -1513,10 +1514,15 @@ function enableLock(){
           else bioMsg = " Este aparelho não permite usar a digital para abrir os dados criptografados: use o PIN.";
         }catch(e){ delete info.credId; bioMsg = " A digital não foi configurada: use o PIN."; }
       } else bioMsg = " Este aparelho não oferece digital para sites: use o PIN.";
-      const old = dataKey; dataKey = await aesKey(raw, ["encrypt","decrypt"]); raw.fill(0);
-      saveLockInfo(info); await rewriteAll(old); await persistLocal(true);
+      const prevInfo = localStorage.getItem(LOCK_KEY), old = dataKey;
+      dataKey = await aesKey(raw, ["encrypt","decrypt"]); raw.fill(0);
+      try{ saveLockInfo(info); await rewriteAll(old); }
+      catch(err){ // desfaz: volta ao bloqueio de antes e regrava no modo anterior
+        const nk = dataKey; if(prevInfo) localStorage.setItem(LOCK_KEY, prevInfo); else localStorage.removeItem(LOCK_KEY);
+        dataKey = old; await rewriteAll(nk).catch(()=>{}); throw err; }
+      await persistLocal(true);
       closeSheet(); render(); toast("Bloqueio ativado e dados criptografados." + bioMsg);
-    }catch(e){ toast("Não foi possível ativar o bloqueio."); closeSheet(); }
+    }catch(e){ toast("Não foi possível ativar o bloqueio" + (e && e.name ? ` (${e.name})` : "") + "."); closeSheet(); }
   });
 }
 function changePin(){
@@ -1555,8 +1561,11 @@ function showLock(){
   $("#lockHint").textContent = isEnc() ? (hasBio() ? "Use a digital ou o PIN para abrir." : "Digite o PIN para abrir.") : "Use a digital ou o desbloqueio do celular para abrir.";
 }
 async function openWithRaw(raw){ dataKey = await aesKey(raw, ["encrypt","decrypt"]); raw.fill(0); await afterKey(); }
+/* Cifra o que ainda estiver em texto puro no aparelho (ex.: ativação da 1.7.0 que parou no meio). */
+async function sealPlain(){ try{ for(const k of await kvKeys()){ if(k==="sync") continue; const v = await kvGet(k); if(v && !v.enc) await kvPutData(k, k==="data" && S.cfg ? snapshot() : v); } }catch(e){} }
 async function afterKey(){
   if(encPending){ const d = await decObj(encPending); encPending = null; if(validBackup(d)) applyData(d); }
+  sealPlain();
   const i = lockInfo(); if(i && i.fails){ delete i.fails; delete i.until; saveLockInfo(i); }
   hideLock();
 }
